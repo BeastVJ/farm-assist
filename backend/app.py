@@ -391,6 +391,15 @@ def get_application_method(fertilizer):
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')
 def serve_frontend(path):
+    # Try to serve from frontend build first
+    frontend_build = os.path.join('..', 'frontend', 'build')
+    if os.path.exists(frontend_build):
+        if path != "" and os.path.exists(os.path.join(frontend_build, path)):
+            return send_from_directory(frontend_build, path)
+        else:
+            return send_from_directory(frontend_build, 'index.html')
+    
+    # Fallback to static folder
     if path != "" and os.path.exists(os.path.join('static', path)):
         return send_from_directory('static', path)
     else:

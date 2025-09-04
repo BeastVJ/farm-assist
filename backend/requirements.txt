@@ -8,3 +8,4 @@ tensorflow==2.13.0
 numpy==1.24.3
 requests==2.31.0
 pymongo==4.5.0
+gunicorn==21.2.0
