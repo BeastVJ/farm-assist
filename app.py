@@ -14,6 +14,10 @@ import requests
 from functools import wraps
 
 app = Flask(__name__)
+
+@app.route('/health')
+def health_check():
+    return jsonify({'status': 'healthy', 'message': 'FarmAssist API is running'})
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'your-secret-key')
 app.config['MONGO_URI'] = os.getenv('MONGO_URI', 'mongodb://localhost:27017/agriculture')
 app.config['UPLOAD_FOLDER'] = 'uploads'
@@ -391,19 +395,18 @@ def get_application_method(fertilizer):
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')
 def serve_frontend(path):
-    # Try to serve from frontend build first
-    frontend_build = os.path.join('..', 'frontend', 'build')
-    if os.path.exists(frontend_build):
-        if path != "" and os.path.exists(os.path.join(frontend_build, path)):
-            return send_from_directory(frontend_build, path)
-        else:
-            return send_from_directory(frontend_build, 'index.html')
+    # Simple API response for testing
+    if path.startswith('api/'):
+        return jsonify({'error': 'API endpoint not found'}), 404
     
-    # Fallback to static folder
-    if path != "" and os.path.exists(os.path.join('static', path)):
-        return send_from_directory('static', path)
-    else:
-        return send_from_directory('static', 'index.html')
+    # Return simple HTML for now
+    return '''<!DOCTYPE html>
+<html><head><title>FarmAssist</title></head>
+<body>
+<h1>🌾 FarmAssist API is Running!</h1>
+<p>Backend server is working correctly.</p>
+<p>API endpoints available at /auth, /predict, /weather, /market, /alerts</p>
+</body></html>'''
 
 if __name__ == '__main__':
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
