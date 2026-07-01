@@ -34,10 +34,17 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy backend code
 COPY backend/ ./
 
-# Copy built frontend from previous stage
-RUN mkdir -p /app/static
-COPY --from=frontend-build /app/frontend/build/index.html /app/static/
-COPY --from=frontend-build /app/frontend/build/static/ /app/static/
+# Copy built frontend (to a temp dir first to rearrange file structure)
+COPY --from=frontend-build /app/frontend/build /tmp/react-build
+RUN mkdir -p /app/static && \
+    cp /tmp/react-build/index.html /app/static/ && \
+    cp -r /tmp/react-build/static/* /app/static/ 2>/dev/null; true && \
+    for f in /tmp/react-build/*; do \
+        base="$(basename "$f")"; \
+        [ "$base" != "index.html" ] && [ "$base" != "static" ] && \
+        cp -r "$f" /app/static/; \
+    done 2>/dev/null; true && \
+    rm -rf /tmp/react-build
 
 # Create necessary directories
 RUN mkdir -p uploads ml_models data && \
