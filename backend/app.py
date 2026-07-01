@@ -504,20 +504,11 @@ def predict_disease():
 def index():
     return send_from_directory('static', 'index.html')
 
-# Serve React frontend static assets
-@app.route('/static/<path:filename>')
-def serve_static(filename):
-    return send_from_directory('static', filename)
-
-# Serve React static JS/CSS assets
+# Serve React SPA - catch-all for client-side routing
+# Must be LAST route (after all API routes)
 @app.route('/<path:path>')
 def serve_frontend(path):
-    if path.startswith('static/'):
-        return send_from_directory('static', path[7:])
-    try:
-        return send_from_directory('static', 'index.html')
-    except:
-        return jsonify({'error': 'Not found'}), 404
+    return send_from_directory('static', 'index.html')
 
 if __name__=='__main__':
     port = int(os.environ.get('PORT',8000))

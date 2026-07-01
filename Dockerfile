@@ -35,7 +35,9 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY backend/ ./
 
 # Copy built frontend from previous stage
-COPY --from=frontend-build /app/frontend/build ./static
+RUN mkdir -p /app/static
+COPY --from=frontend-build /app/frontend/build/index.html /app/static/
+COPY --from=frontend-build /app/frontend/build/static/ /app/static/
 
 # Create necessary directories
 RUN mkdir -p uploads ml_models data && \
