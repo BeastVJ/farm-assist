@@ -1,7 +1,7 @@
 import os, json, hashlib
 from datetime import datetime, timedelta
 from functools import wraps
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 import jwt
@@ -502,10 +502,22 @@ def predict_disease():
 
 @app.route('/')
 def index():
-    eps = ['/health','/auth/signup','/auth/login','/auth/forgot-password','/auth/reset-password',
-        '/predict/fertilizer','/predict/pests','/predict/price','/predict/leaf','/predict/crop-suggestion',
-        '/weather','/market','/government-schemes','/farm-news']
-    return jsonify({'name':'Farm Assist API','version':'2.0','status':'running','endpoints':eps})
+    return send_from_directory('static', 'index.html')
+
+# Serve React frontend static assets
+@app.route('/static/<path:filename>')
+def serve_static(filename):
+    return send_from_directory('static', filename)
+
+# Serve React static JS/CSS assets
+@app.route('/<path:path>')
+def serve_frontend(path):
+    if path.startswith('static/'):
+        return send_from_directory('static', path[7:])
+    try:
+        return send_from_directory('static', 'index.html')
+    except:
+        return jsonify({'error': 'Not found'}), 404
 
 if __name__=='__main__':
     port = int(os.environ.get('PORT',8000))
