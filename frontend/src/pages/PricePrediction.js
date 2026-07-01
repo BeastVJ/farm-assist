@@ -1,189 +1,130 @@
 import React, { useState } from 'react';
 import Navbar from '../components/Navbar';
-import axios from 'axios';
+import api from '../utils/api';
+import { useToast } from '../utils/ToastContext';
+import { CardSkeleton } from '../components/Skeleton';
+
+const crops = [
+  { value: '', label: 'Select Crop' },
+  { value: 'wheat', label: 'Wheat' },
+  { value: 'rice', label: 'Rice' },
+  { value: 'corn', label: 'Corn' },
+  { value: 'cotton', label: 'Cotton' },
+  { value: 'sugarcane', label: 'Sugarcane' },
+  { value: 'potato', label: 'Potato' },
+  { value: 'tomato', label: 'Tomato' },
+  { value: 'onion', label: 'Onion' },
+  { value: 'pulses', label: 'Pulses' },
+  { value: 'oilseeds', label: 'Oilseeds' }
+];
 
 const PricePrediction = () => {
-  const [formData, setFormData] = useState({
-    crop_name: '',
-    season: '',
-    market_demand: '50',
-    supply: '50',
-    weather_factor: '50'
+  const [form, setForm] = useState({
+    crop_name: '', season: 'rabi', market_demand: 50, supply: 50, weather_factor: 50
   });
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const { showToast } = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-
     try {
-      const response = await axios.post('http://localhost:8000/predict/price', {
-        ...formData,
-        crop_type: getCropCode(formData.crop_name),
-        season: getSeasonCode(formData.season),
-        market_demand: parseInt(formData.market_demand),
-        supply: parseInt(formData.supply),
-        weather_factor: parseInt(formData.weather_factor)
+      const res = await api.post('/predict/price', {
+        ...form,
+        market_demand: parseInt(form.market_demand),
+        supply: parseInt(form.supply),
+        weather_factor: parseInt(form.weather_factor)
       });
-      setResult(response.data);
-    } catch (error) {
-      console.error('Error:', error);
-      // Mock prediction for testing
-      const basePrice = getCropBasePrice(formData.crop_name);
-      const variation = (Math.random() - 0.5) * 500;
-      setResult({
-        predicted_price: Math.round(basePrice + variation),
-        crop: formData.crop_name,
-        unit: 'per quintal'
-      });
+      setResult(res.data);
+      showToast('Prediction ready', 'success');
+    } catch (err) {
+      showToast('Prediction failed', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  const getCropCode = (crop) => {
-    const codes = { wheat: 1, rice: 2, corn: 3, cotton: 4, sugarcane: 5 };
-    return codes[crop] || 1;
-  };
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const getSeasonCode = (season) => {
-    const codes = { kharif: 1, rabi: 2, summer: 3 };
-    return codes[season] || 1;
-  };
-
-  const getCropBasePrice = (crop) => {
-    const prices = { wheat: 2100, rice: 3200, corn: 1800, cotton: 5500, sugarcane: 350 };
-    return prices[crop] || 2000;
-  };
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const getTrendColor = (trend) =>
+    trend === 'Bullish' ? 'text-green-600' : trend === 'Bearish' ? 'text-red-600' : 'text-gray-600';
 
   return (
     <div>
       <Navbar />
-      
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold text-gray-800 mb-8">📊 Price Prediction</h1>
-        
+      <div className="max-w-5xl mx-auto px-4 py-8 animate-fade-in">
+        <h1 className="text-3xl font-bold mb-8">📊 Price Prediction</h1>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="bg-white p-6 rounded-lg shadow-md">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Crop Details</h2>
-            
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-4">Crop Market Details</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Crop Type
-                </label>
-                <select
-                  name="crop_name"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                  value={formData.crop_name}
-                  onChange={handleChange}
-                >
-                  <option value="">Select Crop</option>
-                  <option value="wheat">Wheat</option>
-                  <option value="rice">Rice</option>
-                  <option value="corn">Corn</option>
-                  <option value="cotton">Cotton</option>
-                  <option value="sugarcane">Sugarcane</option>
-                </select>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Crop</label>
+                  <select name="crop_name" className="input-field" value={form.crop_name} onChange={handleChange} required>
+                    {crops.map(c => <option key={c.value} value={c.value} disabled={!c.value}>{c.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Season</label>
+                  <select name="season" className="input-field" value={form.season} onChange={handleChange}>
+                    <option value="kharif">Kharif</option><option value="rabi">Rabi</option><option value="summer">Summer</option>
+                  </select>
+                </div>
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Season
-                </label>
-                <select
-                  name="season"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                  value={formData.season}
-                  onChange={handleChange}
-                >
-                  <option value="">Select Season</option>
-                  <option value="kharif">Kharif (Monsoon)</option>
-                  <option value="rabi">Rabi (Winter)</option>
-                  <option value="summer">Summer</option>
-                </select>
+                <label className="block text-sm font-medium mb-1">Market Demand: {form.market_demand}%</label>
+                <input type="range" name="market_demand" min="0" max="100" className="w-full accent-green-600" value={form.market_demand} onChange={handleChange} />
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Market Demand: {formData.market_demand}%
-                </label>
-                <input
-                  type="range"
-                  name="market_demand"
-                  min="0"
-                  max="100"
-                  className="w-full"
-                  value={formData.market_demand}
-                  onChange={handleChange}
-                />
+                <label className="block text-sm font-medium mb-1">Supply Level: {form.supply}%</label>
+                <input type="range" name="supply" min="0" max="100" className="w-full accent-green-600" value={form.supply} onChange={handleChange} />
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Supply Level: {formData.supply}%
-                </label>
-                <input
-                  type="range"
-                  name="supply"
-                  min="0"
-                  max="100"
-                  className="w-full"
-                  value={formData.supply}
-                  onChange={handleChange}
-                />
+                <label className="block text-sm font-medium mb-1">Weather Factor: {form.weather_factor}%</label>
+                <input type="range" name="weather_factor" min="0" max="100" className="w-full accent-green-600" value={form.weather_factor} onChange={handleChange} />
               </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Weather Factor: {formData.weather_factor}%
-                </label>
-                <input
-                  type="range"
-                  name="weather_factor"
-                  min="0"
-                  max="100"
-                  className="w-full"
-                  value={formData.weather_factor}
-                  onChange={handleChange}
-                />
-              </div>
-              
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-primary text-white py-2 px-4 rounded-md hover:bg-secondary disabled:opacity-50"
-              >
+              <button type="submit" disabled={loading || !form.crop_name} className="btn-primary w-full">
                 {loading ? 'Predicting...' : 'Predict Price'}
               </button>
             </form>
           </div>
-
-          <div className="bg-white p-6 rounded-lg shadow-md">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Price Forecast</h2>
-            
-            {result ? (
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-4">Price Forecast</h2>
+            {loading ? <CardSkeleton /> : result ? (
               <div className="space-y-4">
-                <div className="text-center p-6 bg-green-50 rounded-lg">
-                  <h3 className="text-2xl font-bold text-green-800">₹{result.predicted_price}</h3>
-                  <p className="text-green-600">{result.unit}</p>
+                <div className="text-center p-6 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-xl">
+                  <p className="text-sm text-gray-500 mb-1">Predicted Price</p>
+                  <div className="text-4xl font-bold text-green-700 dark:text-green-400">₹{result.predicted_price}</div>
+                  <p className="text-sm text-gray-500">{result.unit}</p>
+                  <p className="text-xs text-gray-400 mt-1">Range: ₹{result.price_range_low} – ₹{result.price_range_high}</p>
                 </div>
-                
-                <div className="p-4 bg-blue-50 rounded-md">
-                  <h4 className="font-semibold text-blue-800">Crop: {result.crop}</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                    <p className="text-xs text-blue-600">Base Price</p>
+                    <p className="font-semibold">₹{result.base_price}</p>
+                  </div>
+                  <div className="p-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg">
+                    <p className="text-xs text-purple-600">Confidence</p>
+                    <p className="font-semibold">{result.confidence}</p>
+                  </div>
+                  <div className="p-3 bg-yellow-50 dark:bg-yellow-900/30 rounded-lg">
+                    <p className="text-xs text-yellow-600">Market Trend</p>
+                    <p className={`font-semibold ${getTrendColor(result.market_trend)}`}>{result.market_trend}</p>
+                  </div>
+                  <div className="p-3 bg-pink-50 dark:bg-pink-900/30 rounded-lg">
+                    <p className="text-xs text-pink-600">Demand Level</p>
+                    <p className="font-semibold">{result.demand_level}</p>
+                  </div>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+                  <p className="text-xs font-semibold mb-1 text-gray-500">💡 Suggested Action</p>
+                  <p className="text-sm">{result.suggested_action}</p>
                 </div>
               </div>
             ) : (
-              <div className="text-center text-gray-500 py-8">
-                Select crop details to get price prediction
-              </div>
+              <p className="text-center text-gray-500 py-12">Select crop details to get price prediction</p>
             )}
           </div>
         </div>

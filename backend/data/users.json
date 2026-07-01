@@ -1,0 +1,11 @@
+[
+  {
+    "name": "admin",
+    "email": "admin@example.com",
+    "password": "pbkdf2:sha256:600000$SpWJwe686eLrIdHj$d07c8c5562cc33008053421f1554c406a1f8c7209fce8f7c8a5545ffd7e7d31c",
+    "phone": "",
+    "location": "",
+    "role": "user",
+    "created_at": "2026-06-29T14:02:31.801730"
+  }
+]

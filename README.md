@@ -20,13 +20,15 @@ A comprehensive web application designed to support farmers with AI-powered tool
 - **React.js** - Modern JavaScript framework
 - **TailwindCSS** - Utility-first CSS framework
 - **Axios** - HTTP client for API calls
+- **Framer Motion** - Animation library
+- **Recharts** - Charting library
 
 ### Backend
 - **Flask** - Python web framework
-- **MongoDB** - NoSQL database
+- **MongoDB** - NoSQL database (optional, works with JSON files)
 - **PyMongo** - MongoDB driver for Python
-- **TensorFlow/Keras** - Deep learning for disease detection
-- **Scikit-learn** - Machine learning for predictions
+- **JWT** - Authentication
+- **Pillow + NumPy** - Image analysis for disease detection
 
 ## 📦 Installation
 
@@ -37,27 +39,30 @@ A comprehensive web application designed to support farmers with AI-powered tool
 
 ### Quick Start
 
-1. **Clone the repository**
-   ```bash
-   git clone <your-repo-url>
-   cd agriculture
-   ```
+#### Option 1: Docker (Recommended)
+```bash
+# Build and start with Docker
+docker-compose up -d --build
 
-2. **Backend Setup**
+# Access the app at: http://localhost:5000
+```
+
+#### Option 2: Local Development
+1. **Backend Setup**
    ```bash
    cd backend
-   pip install flask flask-cors flask-pymongo werkzeug jwt pillow tensorflow requests numpy
+   pip install -r requirements.txt
    python app.py
    ```
 
-3. **Frontend Setup**
+2. **Frontend Setup** (in a separate terminal)
    ```bash
    cd frontend
    npm install
    npm start
    ```
 
-4. **Access Application**
+3. **Access Application**
    - Frontend: http://localhost:3000
    - Backend API: http://localhost:8000
 

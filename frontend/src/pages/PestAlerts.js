@@ -1,279 +1,136 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Navbar from '../components/Navbar';
-import axios from 'axios';
+import api from '../utils/api';
+import { useToast } from '../utils/ToastContext';
+import { CardSkeleton } from '../components/Skeleton';
 
 const PestAlerts = () => {
-  const [alerts, setAlerts] = useState([]);
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({
-    pest_type: '',
-    crop_affected: '',
-    severity: 'Medium',
-    location: '',
-    description: ''
+  const [form, setForm] = useState({
+    crop: 'rice', region: 'North India', season: 'kharif',
+    temperature: 25, humidity: 65, symptoms: '', growth_stage: 'Seedling'
   });
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    loadAlertsFromStorage();
-    fetchAlerts();
-  }, []);
-
-  const loadAlertsFromStorage = () => {
-    const storedAlerts = localStorage.getItem('pestAlerts');
-    if (storedAlerts) {
-      setAlerts(JSON.parse(storedAlerts));
-    }
-  };
-
-  const saveAlertsToStorage = (alertsData) => {
-    localStorage.setItem('pestAlerts', JSON.stringify(alertsData));
-  };
-
-  const fetchAlerts = async () => {
-    try {
-      const response = await axios.get('http://localhost:8000/alerts');
-      const alertsData = response.data.alerts;
-      setAlerts(alertsData);
-      saveAlertsToStorage(alertsData);
-    } catch (error) {
-      console.error('Error fetching alerts:', error);
-    }
-  };
+  const { showToast } = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-
     try {
-      const token = localStorage.getItem('token');
-      const newAlert = {
-        ...formData,
-        timestamp: new Date().toISOString(),
-        _id: Date.now().toString(),
-        verified: false
-      };
-      
-      // Add to local storage immediately
-      const updatedAlerts = [newAlert, ...alerts];
-      setAlerts(updatedAlerts);
-      saveAlertsToStorage(updatedAlerts);
-      
-      // Try to submit to server
-      await axios.post('http://localhost:8000/alerts', formData);
-      
-      setFormData({
-        pest_type: '',
-        crop_affected: '',
-        severity: 'Medium',
-        location: '',
-        description: ''
+      const res = await api.post('/predict/pests', {
+        ...form,
+        temperature: parseFloat(form.temperature),
+        humidity: parseFloat(form.humidity)
       });
-      setShowForm(false);
-      fetchAlerts();
-    } catch (error) {
-      console.error('Error submitting alert:', error);
-      // Alert is already saved locally, so user sees it even if server fails
+      setResult(res.data);
+      showToast('Analysis complete', 'success');
+    } catch (err) {
+      showToast('Failed to analyze', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const getSeverityColor = (severity) => {
-    switch (severity) {
-      case 'Low': return 'bg-green-100 text-green-800';
-      case 'Medium': return 'bg-yellow-100 text-yellow-800';
-      case 'High': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  const getSeverityColor = (s) =>
+    s === 'High' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+    : s === 'Medium' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
+    : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
 
   return (
     <div>
       <Navbar />
-      
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-800">🚨 Pest Alerts</h1>
-          <button
-            onClick={() => setShowForm(!showForm)}
-            className="bg-primary text-white px-4 py-2 rounded-md hover:bg-secondary"
-          >
-            {showForm ? 'Cancel' : 'Report Pest'}
-          </button>
-        </div>
-
-        {/* Alert Form */}
-        {showForm && (
-          <div className="bg-white p-6 rounded-lg shadow-md mb-8">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Report New Pest Alert</h2>
-            
+      <div className="max-w-6xl mx-auto px-4 py-8 animate-fade-in">
+        <h1 className="text-3xl font-bold mb-8">🐛 Pest Prediction</h1>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-4">Farm & Weather Details</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Pest Type
-                  </label>
-                  <input
-                    type="text"
-                    name="pest_type"
-                    required
-                    placeholder="e.g., Aphids, Bollworm, Locust"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                    value={formData.pest_type}
-                    onChange={handleChange}
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Crop Affected
-                  </label>
-                  <input
-                    type="text"
-                    name="crop_affected"
-                    required
-                    placeholder="e.g., Wheat, Rice, Cotton"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                    value={formData.crop_affected}
-                    onChange={handleChange}
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Severity Level
-                  </label>
-                  <select
-                    name="severity"
-                    required
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                    value={formData.severity}
-                    onChange={handleChange}
-                  >
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
+                  <label className="block text-sm font-medium mb-1">Crop</label>
+                  <select name="crop" className="input-field" value={form.crop} onChange={handleChange}>
+                    <option value="rice">Rice</option><option value="wheat">Wheat</option>
+                    <option value="cotton">Cotton</option><option value="corn">Corn</option>
+                    <option value="sugarcane">Sugarcane</option>
                   </select>
                 </div>
-                
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Location
-                  </label>
-                  <input
-                    type="text"
-                    name="location"
-                    required
-                    placeholder="Village, District, State"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                    value={formData.location}
-                    onChange={handleChange}
-                  />
+                  <label className="block text-sm font-medium mb-1">Region</label>
+                  <select name="region" className="input-field" value={form.region} onChange={handleChange}>
+                    <option>North India</option><option>South India</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Season</label>
+                  <select name="season" className="input-field" value={form.season} onChange={handleChange}>
+                    <option value="kharif">Kharif</option><option value="rabi">Rabi</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Growth Stage</label>
+                  <select name="growth_stage" className="input-field" value={form.growth_stage} onChange={handleChange}>
+                    <option>Seedling</option><option>Vegetative</option><option>Flowering</option><option>Maturity</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Temp (°C)</label>
+                  <input type="number" name="temperature" className="input-field" value={form.temperature} onChange={handleChange} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Humidity (%)</label>
+                  <input type="number" name="humidity" className="input-field" value={form.humidity} onChange={handleChange} />
                 </div>
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
-                </label>
-                <textarea
-                  name="description"
-                  required
-                  rows="3"
-                  placeholder="Describe the pest attack, damage level, and any other relevant details..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary"
-                  value={formData.description}
-                  onChange={handleChange}
-                />
+                <label className="block text-sm font-medium mb-1">Observed Symptoms</label>
+                <textarea name="symptoms" className="input-field" rows={2} placeholder="e.g. yellow leaves, holes, wilting..." value={form.symptoms} onChange={handleChange} />
               </div>
-              
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-primary text-white py-2 px-4 rounded-md hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Submitting...' : 'Submit Alert'}
+              <button type="submit" disabled={loading} className="btn-primary w-full">
+                {loading ? 'Analyzing...' : 'Predict Pests'}
               </button>
             </form>
           </div>
-        )}
-
-        {/* Alerts Feed */}
-        <div className="bg-white rounded-lg shadow-md">
-          <div className="p-6 border-b border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-800">Recent Alerts</h2>
-          </div>
-          
-          <div className="divide-y divide-gray-200">
-            {alerts.length > 0 ? (
-              alerts.map((alert) => (
-                <div key={alert._id} className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center space-x-3">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getSeverityColor(alert.severity)}`}>
-                        {alert.severity}
-                      </span>
-                      <h3 className="text-lg font-semibold text-gray-800">
-                        {alert.pest_type} on {alert.crop_affected}
-                      </h3>
-                    </div>
-                    <span className="text-sm text-gray-500">
-                      {formatDate(alert.timestamp)}
-                    </span>
-                  </div>
-                  
-                  <div className="mb-2">
-                    <span className="text-sm text-gray-600">📍 {alert.location}</span>
-                  </div>
-                  
-                  <p className="text-gray-700">{alert.description}</p>
-                  
-                  {!alert.verified && (
-                    <div className="mt-3">
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                        ⏳ Pending Verification
-                      </span>
-                    </div>
-                  )}
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-4">Predicted Pests</h2>
+            {loading ? <CardSkeleton count={2} /> : result ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2 text-sm text-gray-500 mb-2">
+                  <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded">{result.crop}</span>
+                  <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded">{result.region}</span>
+                  <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded">{result.season}</span>
                 </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-gray-500">
-                No pest alerts reported yet. Be the first to report!
+                <p className="text-xs text-green-600 font-medium">{result.recommendation}</p>
+                {result.pests?.map((p, i) => (
+                  <div key={i} className="p-4 border border-gray-100 dark:border-gray-700 rounded-lg space-y-2">
+                    <div className="flex justify-between items-center">
+                      <h3 className="font-semibold text-lg">{p.pest_name}</h3>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getSeverityColor(p.severity)}`}>
+                        {p.probability}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-400"><span className="font-medium">Symptoms:</span> {p.symptoms}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400"><span className="font-medium">Causes:</span> {p.causes}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                      <div className="p-2 bg-green-50 dark:bg-green-900/20 rounded text-xs">
+                        <span className="font-medium text-green-700">🌿 Organic:</span> {p.organic_treatment}
+                      </div>
+                      <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded text-xs">
+                        <span className="font-medium text-blue-700">🧪 Chemical:</span> {p.chemical_treatment}
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-500"><span className="font-medium">Prevent:</span> {p.preventive_measures}</p>
+                    {p.government_advisory && (
+                      <p className="text-xs text-orange-600">🏛️ {p.government_advisory}</p>
+                    )}
+                  </div>
+                ))}
               </div>
+            ) : (
+              <p className="text-center text-gray-500 py-12">Enter details to get pest predictions</p>
             )}
           </div>
-        </div>
-
-        {/* Guidelines */}
-        <div className="mt-8 bg-white p-6 rounded-lg shadow-md">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">📋 Reporting Guidelines</h2>
-          <ul className="list-disc list-inside space-y-2 text-gray-600">
-            <li>Report pest attacks as soon as you notice them</li>
-            <li>Provide accurate location information to help nearby farmers</li>
-            <li>Include details about damage severity and affected area</li>
-            <li>Mention any control measures you've already tried</li>
-            <li>Upload photos if possible (feature coming soon)</li>
-            <li>Verify information before submitting to maintain community trust</li>
-          </ul>
         </div>
       </div>
     </div>

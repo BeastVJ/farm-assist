@@ -1,71 +1,67 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
+import api from './api';
 
 const AuthContext = createContext();
-
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('token'));
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('user')); }
+    catch { return null; }
+  });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      api.defaults.headers.common.Authorization = 'Bearer ' + token;
+      api.get('/auth/profile').then(r => {
+        setUser(r.data);
+        localStorage.setItem('user', JSON.stringify(r.data));
+      }).catch(() => logout())
+      .finally(() => setLoading(false));
+    } else {
+      setLoading(false);
     }
-  }, [token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, remember = false) => {
     try {
-      const response = await axios.post('http://localhost:8000/auth/login', {
-        email,
-        password
-      });
-      
-      const { token: newToken, user } = response.data;
-      setToken(newToken);
-      setUser(user);
-      localStorage.setItem('token', newToken);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-      
+      const res = await api.post('/auth/login', { email, password, remember });
+      const { token: t, user: u } = res.data;
+      setToken(t); setUser(u);
+      localStorage.setItem('token', t);
+      localStorage.setItem('user', JSON.stringify(u));
+      api.defaults.headers.common.Authorization = 'Bearer ' + t;
       return { success: true };
-    } catch (error) {
-      return { success: false, message: error.response?.data?.message || 'Login failed' };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || 'Login failed' };
     }
   };
 
-  const signup = async (userData) => {
+  const signup = async (data) => {
     try {
-      const response = await axios.post('http://localhost:8000/auth/signup', userData);
-      const { token: newToken } = response.data;
-      
-      setToken(newToken);
-      localStorage.setItem('token', newToken);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-      
+      const res = await api.post('/auth/signup', data);
+      const { token: t } = res.data;
+      setToken(t);
+      localStorage.setItem('token', t);
+      api.defaults.headers.common.Authorization = 'Bearer ' + t;
       return { success: true };
-    } catch (error) {
-      return { success: false, message: error.response?.data?.message || 'Signup failed' };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || 'Signup failed' };
     }
   };
 
   const logout = () => {
-    setToken(null);
-    setUser(null);
+    setToken(null); setUser(null);
     localStorage.removeItem('token');
-    delete axios.defaults.headers.common['Authorization'];
-  };
-
-  const value = {
-    token,
-    user,
-    login,
-    signup,
-    logout
+    localStorage.removeItem('user');
+    delete api.defaults.headers.common.Authorization;
   };
 
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider value={{ token, user, loading, login, signup, logout }}>
       {children}
     </AuthContext.Provider>
   );

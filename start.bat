@@ -10,10 +10,6 @@ call npm install
 cd ..
 
 echo.
-echo Starting MongoDB (make sure MongoDB is installed)...
-start "MongoDB" mongod
-
-echo.
 echo Starting Backend Server...
 start "Backend" cmd /k "cd backend && python app.py"
 
@@ -23,7 +19,7 @@ start "Frontend" cmd /k "cd frontend && npm start"
 
 echo.
 echo All services started!
-echo Backend: http://localhost:5000
+echo Backend: http://localhost:8000
 echo Frontend: http://localhost:3000
 echo.
 pause
